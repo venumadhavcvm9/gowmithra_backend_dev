@@ -30,12 +30,12 @@ const Medicine = sequelize.define("medicines", {
 
   // ✅ ADD THIS
   category: {
-    type: DataTypes.STRING,
+    type: DataTypes.ENUM("Supplements", "First Aid", "Feed additives"),
     allowNull: false
   },
 
   sub_category: {
-    type: DataTypes.STRING,
+    type: DataTypes.ENUM("Powder", "injection", "tablet", "syrup"),
     allowNull: false
   },
 

@@ -17,8 +17,12 @@ const Shop = sequelize.define("Shop", {
 
   state_id: DataTypes.INTEGER,
   district_id: DataTypes.INTEGER,
-  mandal_id: DataTypes.INTEGER,
   constituency_id: DataTypes.INTEGER,
+  mandal_id: DataTypes.INTEGER,
+  shop_type: {
+    type: DataTypes.ENUM("STANDARD", "PHARMACY"),
+    defaultValue: "STANDARD"
+  }
 }, {
   tableName: "shops",
 });

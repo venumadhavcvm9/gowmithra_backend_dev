@@ -5,6 +5,11 @@ exports.create = async (req, res, next) => {
   try {
     const { name, email, password, role } = req.body;
 
+    const existing = await Employee.findOne({ where: { email } });
+    if (existing) {
+      return res.status(400).json({ message: "Employee with this email already exists" });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const employee = await Employee.create({
@@ -14,8 +19,12 @@ exports.create = async (req, res, next) => {
       role,
     });
 
-    res.json({ message: "Employee created", employee });
+    const employeeResponse = employee.toJSON();
+    delete employeeResponse.password;
+
+    res.json({ message: "Employee created", employee: employeeResponse });
   } catch (err) {
+    err.statusCode = 400;
     next(err);
   }
 };

@@ -23,7 +23,7 @@ exports.getForUsers = async (req, res, next) => {
 // GET ALL
 exports.getAll = async (req, res, next) => {
   try {
-    const result = await service.getAll();
+    const result = await service.getAll(req.query);
     res.json(result);
   } catch (err) {
     next(err);
