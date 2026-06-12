@@ -60,23 +60,10 @@ exports.create = async (req, res, next) => {
       defaultPassword // remove in production
     });
 
-  }   catch (err) {
+  } catch (err) {
     await t.rollback();
     next(err);
   }
-
-// Log error description
-//   catch (err) {
-//   await t.rollback();
-
-//   console.error("🔥 ERROR:", err); // ADD THIS
-
-//   res.status(500).json({
-//     message: err.message,
-//     error: err
-//   });
-// }
-
 };
 
 const generateDoctorId = async () => {
@@ -127,6 +114,9 @@ exports.login = async (req, res, next) => {
       role: "AREA_DOCTOR"
     });
 
+    // Store JWT token in secure HTTP-only cookie
+    jwt.setTokenCookie(res, token);
+
     // 🔥 First login check
     if (!doctor.is_password_changed) {
       return res.json({
@@ -147,6 +137,70 @@ exports.login = async (req, res, next) => {
       }
     });
 
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getAll = async (req, res, next) => {
+  try {
+    const doctors = await AreaDoctor.findAll({
+      attributes: { exclude: ["password"] }
+    });
+    res.json({ message: "Area Doctors retrieved successfully", data: doctors });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getPublicList = async (req, res, next) => {
+  try {
+    const doctors = await AreaDoctor.findAll({
+      where: { status: "ACTIVE" },
+      attributes: ["id", "doctor_id", "full_name", "mobile", "address"]
+    });
+    res.json({ message: "Public Area Doctors retrieved successfully", data: doctors });
+  } catch (err) {
+    next(err);
+  }
+};
+
+
+exports.updateStatus = async (req, res, next) => {
+  try {
+    const { status } = req.body;
+    const doctor = await AreaDoctor.findByPk(req.params.id);
+    if (!doctor) {
+      return res.status(404).json({ message: "Area Doctor not found" });
+    }
+
+    doctor.status = status;
+    await doctor.save();
+    
+    res.json({ message: `Area Doctor status updated to ${status}`, data: doctor });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateDetails = async (req, res, next) => {
+  try {
+    const doctor = await AreaDoctor.findByPk(req.params.id);
+    if (!doctor) {
+      return res.status(404).json({ message: "Area Doctor not found" });
+    }
+
+    const updateData = { ...req.body };
+    delete updateData.id;
+    delete updateData.mobile;
+    delete updateData.doctor_id;
+
+    if (updateData.password) {
+      updateData.password = await bcrypt.hash(updateData.password, 10);
+    }
+
+    await doctor.update(updateData);
+    res.json({ message: "Area Doctor updated successfully", data: doctor });
   } catch (err) {
     next(err);
   }

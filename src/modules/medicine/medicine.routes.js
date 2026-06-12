@@ -4,16 +4,16 @@ const controller = require("./medicine.controller");
 const auth = require("../../middleware/auth.middleware");
 const role = require("../../middleware/role.middleware");
 
-// 🔹 Stock employee
-router.post("/", auth, role(["STOCK"]), controller.create);
-router.put("/:id", auth, role(["STOCK"]), controller.update);
+// 🔹 Admin / Stock employee
+router.post("/", auth, role(["STOCK", "ADMIN"]), controller.create);
+router.patch("/:id", auth, role(["STOCK", "ADMIN"]), controller.update);
+router.put("/:id", auth, role(["STOCK", "ADMIN"]), controller.update);
 
 // 🔹 Toggle active
-router.patch("/:id/toggle", auth, role(["STOCK"]), controller.toggleStatus);
+router.patch("/:id/toggle", auth, role(["STOCK", "ADMIN"]), controller.toggleStatus);
 
 // 🔹 Admin / shop
-// router.get("/", auth, controller.getAll); only admin
-router.get("/user", controller.getForUsers);
+router.get("/", auth, controller.getAll); // only admin
 
 // 🔹 Mobile users (public or token based)
 router.get("/user", controller.getForUsers);

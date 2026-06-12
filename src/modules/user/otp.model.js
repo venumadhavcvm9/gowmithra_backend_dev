@@ -9,6 +9,8 @@ const OTP = sequelize.define("otp_verifications", {
     type: DataTypes.BOOLEAN,
     defaultValue: false
   }
+}, {
+  timestamps: false
 });
 
 module.exports = OTP;

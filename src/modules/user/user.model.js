@@ -24,6 +24,11 @@ const User = sequelize.define("users", {
 
   address: DataTypes.TEXT,
 
+  animal: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+
   is_mobile_verified: {
     type: DataTypes.BOOLEAN,
     defaultValue: false

@@ -6,6 +6,8 @@ const authRoutes = require("./modules/auth/auth.routes");
 const employeeRoutes = require("./modules/employee/employee.routes");
 const areaDoctorRoutes = require("./modules/areaDoctor/areaDoctor.routes");
 const userRoutes = require("./modules/user/user.routes");
+const adminRoutes = require("./modules/admin/admin.routes");
+
 
 // Debug (optional)
 // console.log("authRoutes type:", typeof authRoutes);
@@ -13,13 +15,21 @@ const userRoutes = require("./modules/user/user.routes");
 const app = express();
 
 
-app.use(cors());
+app.use(cors({
+  origin: ['http://localhost:5173', 'http://localhost:3000'],
+  credentials: true // Required to allow cookies/authorization headers
+}));
+
+
 app.use(helmet());
-app.use(express.json());
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
+
 
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/employees", employeeRoutes);
+app.use("/api/admin", adminRoutes);
 
 // Error handler
 app.use(require("./middleware/error.middleware"));
@@ -31,6 +41,9 @@ app.use("/api/area-doctors", require("./modules/areaDoctor/areaDoctor.routes"));
 
 // Add medicine handler
 app.use("/api/medicines", require("./modules/medicine/medicine.routes"));
+
+// Add order handler
+app.use("/api/orders", require("./modules/order/order.routes"));
 
 // user creation handler
 app.use("/api/users", userRoutes);
@@ -49,5 +62,8 @@ app.get("/", (req, res) => {
 
 // ✅ Dashboard (Master admin root)
 app.use("/api/dashboard", require("./modules/dashboard/dashboard.routes"));
+
+// ✅ Pharmacy POS Module
+app.use("/api/pharmacy", require("./modules/pharmacy/pharmacy.routes"));
 
 module.exports = app;
