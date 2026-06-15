@@ -47,7 +47,8 @@ exports.getMyOrders = async (req, res, next) => {
     const pagination = {
       page: req.query.page || null,
       limit: req.query.limit || null,
-      offset: req.query.offset || null
+      offset: req.query.offset || null,
+      status: req.query.status || null
     };
 
     const result = await service.getMyOrders(req.user.id, pagination);
@@ -125,6 +126,38 @@ exports.updatePaymentStatus = async (req, res, next) => {
     const { status } = req.body;
     const result = await service.updatePaymentStatus(req.params.id, status);
     msg(res, "Payment status updated successfully", result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ─────────────────────────────────────────────
+// 🔹 PATCH /:id/prescription (Customer)
+// ─────────────────────────────────────────────
+exports.updatePrescription = async (req, res, next) => {
+  try {
+    const { prescription_image } = req.body;
+    if (!prescription_image) {
+      return msg(res, "Prescription image is required", null, 400);
+    }
+    const result = await service.updatePrescriptionImage(req.params.id, req.user, prescription_image);
+    msg(res, "Prescription updated successfully", result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ─────────────────────────────────────────────
+// 🔹 PATCH /:id/review-prescription (Admin/Staff)
+// ─────────────────────────────────────────────
+exports.reviewPrescriptionOrder = async (req, res, next) => {
+  try {
+    const { items, shop_id } = req.body;
+    if (!items || !Array.isArray(items) || items.length === 0) {
+      return msg(res, "Items array is required for prescription review", null, 400);
+    }
+    const result = await service.reviewPrescription(req.params.id, items, shop_id);
+    msg(res, "Prescription reviewed and order accepted successfully", result);
   } catch (err) {
     next(err);
   }

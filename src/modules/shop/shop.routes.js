@@ -5,7 +5,8 @@ const auth = require("../../middleware/auth.middleware");
 const role = require("../../middleware/role.middleware");
 
 // Only ADMIN can create shop
-router.post("/", auth, role(["ADMIN"]), controller.create);
+router.post("/", auth, role(["ADMIN", "MASTER_ADMIN"]), controller.create);
+router.get("/", auth, controller.getAll);
 
 // Shop Login
 router.post("/login", controller.login);

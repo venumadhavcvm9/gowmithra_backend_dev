@@ -68,7 +68,7 @@ const Order = sequelize.define(
     },
 
     prescription_image: {
-      type: DataTypes.STRING,
+      type: DataTypes.TEXT("long"),
       allowNull: true
     },
 

@@ -3,6 +3,7 @@ const Medicine = require("../medicine/medicine.model");
 const User = require("../user/user.model");
 const sequelize = require("../../config/db");
 const { Op } = require("sequelize");
+const inventoryService = require("../inventory/inventory.service");
 
 // ─────────────────────────────────────────────
 // State machine: defines which transitions are legal
@@ -133,7 +134,15 @@ const createOrder = async (data, user) => {
     throw makeError("Recipient name, mobile, and address are required (neither provided in request nor present on profile)", 400);
   }
 
-  const summary = await checkoutSummary(items);
+  let summary = { items: [], total_amount: 0, requires_prescription: false };
+  if (items && Array.isArray(items) && items.length > 0) {
+    summary = await checkoutSummary(items);
+  }
+
+  // If there are no items, it MUST have a prescription image
+  if (summary.items.length === 0 && !prescription_image) {
+    throw makeError("You must either select medicines or upload a prescription image to place an order.", 400);
+  }
 
   if (summary.requires_prescription && !prescription_image) {
     throw makeError(
@@ -160,7 +169,7 @@ const createOrder = async (data, user) => {
         payment_mode: payment_mode || "COD",
         payment_status: "PENDING",
         order_status: "PENDING",
-        prescription_image: summary.requires_prescription ? prescription_image : null
+        prescription_image: (summary.requires_prescription || summary.items.length === 0) ? prescription_image : null
       },
       { transaction: t }
     );
@@ -190,8 +199,26 @@ const getMyOrders = async (userId, pagination = {}) => {
     offset = (page - 1) * limit;
   }
 
+  const whereClause = { user_id: userId };
+
+  if (pagination.status === "ongoing") {
+    whereClause.order_status = {
+      [Op.in]: ["PENDING", "ACCEPTED", "OUT_FOR_DELIVERY", "PLACED", "SHIPPED"]
+    };
+    whereClause.prescription_image = null; // Sequelize handles this as IS NULL
+  } else if (pagination.status === "completed") {
+    whereClause.order_status = {
+      [Op.in]: ["DELIVERED", "CANCELLED"]
+    };
+  } else if (pagination.status === "prescription") {
+    whereClause.prescription_image = { [Op.not]: null };
+    whereClause.order_status = {
+      [Op.in]: ["PENDING", "ACCEPTED", "OUT_FOR_DELIVERY", "PLACED", "SHIPPED"]
+    };
+  }
+
   const { count, rows } = await Order.findAndCountAll({
-    where: { user_id: userId },
+    where: whereClause,
     order: [["createdAt", "DESC"]],
     limit,
     offset
@@ -257,6 +284,73 @@ const cancelOrder = async (orderId, user, reason) => {
 };
 
 // ─────────────────────────────────────────────
+// 🔹 Update Prescription Image (Customer)
+// ─────────────────────────────────────────────
+const updatePrescriptionImage = async (orderId, user, prescriptionImage) => {
+  const order = await findOrder(orderId);
+
+  if (!order) {
+    throw makeError("Order not found", 404);
+  }
+
+  if (user.role === "USER" && order.user_id !== user.id) {
+    throw makeError("Access denied", 403);
+  }
+
+  if (order.order_status !== "PENDING") {
+    throw makeError("Prescription can only be updated while the order is pending pharmacist review");
+  }
+
+  order.prescription_image = prescriptionImage;
+  await order.save();
+  return order;
+};
+
+// ─────────────────────────────────────────────
+// 🔹 Review Prescription (Admin/Pharmacist)
+// ADDED: Allows admin to set items/total from a prescription and accept it
+// ─────────────────────────────────────────────
+const reviewPrescription = async (orderId, items, shopId) => {
+  const order = await findOrder(orderId);
+
+  if (!order) {
+    throw makeError("Order not found", 404);
+  }
+
+  if (order.order_status !== "PENDING") {
+    throw makeError(`Order is already ${order.order_status} and cannot be reviewed again`);
+  }
+
+  if (!order.prescription_image) {
+    throw makeError("Order does not have a prescription to review");
+  }
+
+  const t = await sequelize.transaction();
+
+  try {
+    const summary = await checkoutSummary(items);
+
+    order.items = summary.items;
+    order.total_amount = summary.total_amount;
+    order.order_status = "ACCEPTED";
+    
+    if (shopId) {
+      order.shop_id = parseInt(shopId, 10);
+    }
+
+    // Deduct stock before saving
+    await inventoryService.deductStockForOrder(summary.items, order.shop_id, order.order_id, null, t);
+
+    await order.save({ transaction: t });
+    await t.commit();
+    return order;
+  } catch (err) {
+    await t.rollback();
+    throw err;
+  }
+};
+
+// ─────────────────────────────────────────────
 // 🔹 Get All Orders (Admin / Staff / Shop)
 // ADDED: pagination support
 // ─────────────────────────────────────────────
@@ -300,28 +394,48 @@ const updateOrderStatus = async (orderId, status, shopId) => {
     throw makeError("Order not found", 404);
   }
 
-  if (status) {
-    const allowedNextStates = VALID_TRANSITIONS[order.order_status];
+  const t = await sequelize.transaction();
 
-    if (!allowedNextStates) {
-      throw makeError(`Unknown current order status: ${order.order_status}`);
+  try {
+    if (status) {
+      const allowedNextStates = VALID_TRANSITIONS[order.order_status];
+
+      if (!allowedNextStates) {
+        throw makeError(`Unknown current order status: ${order.order_status}`);
+      }
+
+      if (!allowedNextStates.includes(status)) {
+        throw makeError(
+          `Cannot transition order from "${order.order_status}" to "${status}". ` +
+          `Allowed transitions: ${allowedNextStates.join(", ") || "none"}`
+        );
+      }
+
+      // If transitioning to ACCEPTED, deduct stock
+      if (status === "ACCEPTED" && order.order_status !== "ACCEPTED") {
+        await inventoryService.deductStockForOrder(
+          typeof order.items === 'string' ? JSON.parse(order.items) : order.items, 
+          shopId ? parseInt(shopId, 10) : order.shop_id, 
+          order.order_id, 
+          null, 
+          t
+        );
+      }
+
+      order.order_status = status;
     }
 
-    if (!allowedNextStates.includes(status)) {
-      throw makeError(
-        `Cannot transition order from "${order.order_status}" to "${status}". ` +
-        `Allowed transitions: ${allowedNextStates.join(", ") || "none"}`
-      );
+    if (shopId) {
+      order.shop_id = parseInt(shopId, 10);
     }
 
-    order.order_status = status;
+    await order.save({ transaction: t });
+    await t.commit();
+    return order;
+  } catch (err) {
+    await t.rollback();
+    throw err;
   }
-
-  if (shopId) {
-    order.shop_id = parseInt(shopId, 10);
-  }
-
-  await order.save();
   return order;
 };
 
@@ -378,5 +492,7 @@ module.exports = {
   cancelOrder,
   getAllOrders,
   updateOrderStatus,
-  updatePaymentStatus
+  updatePaymentStatus,
+  updatePrescriptionImage,
+  reviewPrescription
 };

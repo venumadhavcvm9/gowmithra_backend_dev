@@ -74,6 +74,11 @@ const Medicine = sequelize.define("medicines", {
     defaultValue: true
   },
 
+  reorder_level: {
+    type: DataTypes.INTEGER,
+    defaultValue: 10
+  },
+
   created_by: DataTypes.INTEGER
 
 }, {

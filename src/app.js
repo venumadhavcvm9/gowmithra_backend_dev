@@ -31,8 +31,6 @@ app.use("/api/auth", authRoutes);
 app.use("/api/employees", employeeRoutes);
 app.use("/api/admin", adminRoutes);
 
-// Error handler
-app.use(require("./middleware/error.middleware"));
 // Shops handler
 app.use("/api/shops", require("./modules/shop/shop.routes"));
 
@@ -44,6 +42,9 @@ app.use("/api/medicines", require("./modules/medicine/medicine.routes"));
 
 // Add order handler
 app.use("/api/orders", require("./modules/order/order.routes"));
+
+// Add inventory handler
+app.use("/api/inventory", require("./modules/inventory/inventory.routes"));
 
 // user creation handler
 app.use("/api/users", userRoutes);
@@ -65,5 +66,8 @@ app.use("/api/dashboard", require("./modules/dashboard/dashboard.routes"));
 
 // ✅ Pharmacy POS Module
 app.use("/api/pharmacy", require("./modules/pharmacy/pharmacy.routes"));
+
+// Error handler MUST be last
+app.use(require("./middleware/error.middleware"));
 
 module.exports = app;
