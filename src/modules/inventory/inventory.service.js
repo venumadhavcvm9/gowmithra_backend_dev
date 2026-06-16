@@ -128,7 +128,7 @@ exports.getAgencyStock = async (query) => {
 
   const stocks = await InventoryStock.findAll({
     where: whereClause,
-    include: [{ model: Medicine, as: "medicine", attributes: ["id", "name", "category", "price", "image"] }]
+    include: [{ model: Medicine, as: "medicine", attributes: ["id", "name", "category", "price"] }]
   });
   return stocks;
 };
@@ -145,7 +145,7 @@ exports.getShopStock = async (query) => {
   const stocks = await InventoryStock.findAll({
     where: whereClause,
     include: [
-      { model: Medicine, as: "medicine", attributes: ["id", "name", "category", "price", "image"] },
+      { model: Medicine, as: "medicine", attributes: ["id", "name", "category", "price"] },
       { model: Shop, as: "shop", attributes: ["id", "shop_id", "name", "contact_number"] }
     ]
   });
